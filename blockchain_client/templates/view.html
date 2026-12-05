@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set active = 'view' %}
+{% block content %}
+<div class="card">
+  <div class="card-header">View the blockchain</div>
+  <div class="card-body">
+    <div class="input-group mb-3">
+      <input class="form-control" id="node-url" value="http://127.0.0.1:5001">
+      <button class="btn btn-primary" id="load">View records</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead class="table-light"><tr><th>Block</th><th>Time</th><th>Type</th><th>Details</th><th>Fingerprint / key</th></tr></thead>
+        <tbody id="records"><tr><td colspan="5" class="text-muted">Click "View records" to load the chain from a node.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const badge = { REGISTER_ISSUER: 'text-bg-primary', ISSUE: 'text-bg-success', REVOKE: 'text-bg-danger' };
+  document.getElementById('load').onclick = async () => {
+    const url = document.getElementById('node-url').value.replace(/\/$/, '');
+    const r = await api(url + '/chain');
+    if (!r.ok) return showAlert(r.data.message || 'Could not load the chain', 'danger');
+    const rows = [];
+    for (const b of r.data.chain) {
+      for (const rec of b.records) {
+        let details = '', key = '';
+        if (rec.type === 'REGISTER_ISSUER') { details = esc(rec.issuer_name); key = rec.issuer_public_key; }
+        if (rec.type === 'ISSUE') { details = `${esc(rec.degree)} (${esc(rec.issued_on)})`; key = rec.credential_hash; }
+        if (rec.type === 'REVOKE') { details = esc(rec.reason); key = rec.credential_hash; }
+        rows.push(`<tr><td>#${b.block_number}</td><td class="small">${new Date(b.timestamp * 1000).toLocaleString()}</td>
+          <td><span class="badge ${badge[rec.type]}">${rec.type}</span></td><td>${details}</td><td>${hashSpan(key)}</td></tr>`);
+      }
+    }
+    document.getElementById('records').innerHTML = rows.length ? rows.reverse().join('')
+      : '<tr><td colspan="5" class="text-muted">The chain has no records yet (only the genesis block).</td></tr>';
+  };
+</script>
+{% endblock %}

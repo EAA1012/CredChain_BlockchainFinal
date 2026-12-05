@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% set active = 'verify' %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Verify a credential</div>
+      <div class="card-body">
+        <p class="text-muted">Upload the credential file a graduate gave you, or paste its contents. The portal recomputes its SHA-256 fingerprint and asks the blockchain whether a registered institution issued it. Change even one character and the fingerprint no longer matches.</p>
+        <div class="mb-3"><label class="form-label">Credential file (.json)</label>
+          <input class="form-control" type="file" id="file" accept=".json,application/json"></div>
+        <div class="mb-3"><label class="form-label">...or paste the credential</label>
+          <textarea class="form-control mono" id="credential" rows="9" placeholder='{"credential_id": "...", "student_name": "...", ...}'></textarea></div>
+        <div class="mb-3"><label class="form-label">...or enter a fingerprint only</label>
+          <input class="form-control mono" id="fingerprint" placeholder="64 hex characters"></div>
+        <div class="mb-3"><label class="form-label">Blockchain node URL</label>
+          <input class="form-control" id="node-url" value="http://127.0.0.1:5001"></div>
+        <button class="btn btn-primary" id="verify">Verify</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Result</div>
+      <div class="card-body" id="result"><p class="text-muted">No credential checked yet.</p></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const labels = { VALID: 'Valid', REVOKED: 'Revoked', NOT_FOUND: 'Not found', PENDING: 'Pending' };
+  document.getElementById('file').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (f) document.getElementById('credential').value = await f.text();
+  };
+  document.getElementById('verify').onclick = async () => {
+    const text = document.getElementById('credential').value.trim();
+    const body = { node_url: document.getElementById('node-url').value.trim() };
+    if (text) {
+      try { body.credential = JSON.parse(text); }
+      catch (e) { return showAlert('The credential is not valid JSON', 'danger'); }
+    } else {
+      body.credential_hash = document.getElementById('fingerprint').value.trim();
+    }
+    const r = await postJSON('/verify/check', body);
+    if (!r.ok) return showAlert(r.data.message || 'Verification failed', 'danger');
+    const d = r.data;
+    let details = '';
+    if (d.status === 'VALID' || d.status === 'REVOKED') {
+      details = `<dl class="row small mb-0 mt-3">
+        <dt class="col-5">Issued by</dt><dd class="col-7">${esc(d.issuer_name)}</dd>
+        <dt class="col-5">Degree</dt><dd class="col-7">${esc(d.degree)}</dd>
+        <dt class="col-5">Date</dt><dd class="col-7">${esc(d.issued_on)}</dd>
+        <dt class="col-5">Recorded in block</dt><dd class="col-7">#${esc(d.block_number)}</dd>
+        ${d.revoked ? `<dt class="col-5">Revocation reason</dt><dd class="col-7">${esc(d.revocation_reason)} (block #${esc(d.revoked_in_block)})</dd>` : ''}
+      </dl>`;
+    }
+    document.getElementById('result').innerHTML = `
+      <div class="p-3 rounded status-${d.status}">
+        <div class="small-label">Status</div>
+        <div class="fs-3 fw-bold">${labels[d.status] || esc(d.status)}</div>
+        <div>${esc(d.message)}</div>
+        ${details}
+      </div>
+      <div class="small text-muted mt-3">Fingerprint checked: <span class="mono text-break">${esc(d.credential_hash)}</span></div>`;
+  };
+</script>
+{% endblock %}
