@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% set active = 'issue' %}
+{% block content %}
+<div class="card">
+  <div class="card-header">Issue a credential</div>
+  <div class="card-body">
+    <form id="issue-form">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Issuing institution</label>
+          <input class="form-control" name="issuer_name" placeholder="Ontario Tech University" required></div>
+        <div class="col-md-6"><label class="form-label">Graduation date</label>
+          <input class="form-control" type="date" name="graduation_date" required></div>
+        <div class="col-md-6"><label class="form-label">Student name</label>
+          <input class="form-control" name="student_name" placeholder="Jane Doe" required></div>
+        <div class="col-md-6"><label class="form-label">Student number</label>
+          <input class="form-control" name="student_id" placeholder="100123456" required></div>
+        <div class="col-md-6"><label class="form-label">Degree</label>
+          <input class="form-control" name="degree" placeholder="Bachelor of Information Technology" required></div>
+        <div class="col-md-6"><label class="form-label">Program / major</label>
+          <input class="form-control" name="program" placeholder="Networking and IT Security" required></div>
+        <div class="col-md-6"><label class="form-label">Issuer public key</label>
+          <textarea class="form-control key-box" name="issuer_public_key" rows="3"></textarea></div>
+        <div class="col-md-6"><label class="form-label">Issuer private key (signs locally, never sent to the node)</label>
+          <textarea class="form-control key-box" name="issuer_private_key" rows="3" required></textarea></div>
+      </div>
+      <button class="btn btn-primary mt-4" type="submit">Generate signed credential</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mt-4 d-none" id="issued-card">
+  <div class="card-header">Credential submitted</div>
+  <div class="card-body">
+    <p class="mb-2">Give this file to the graduate. They share it with employers, who check it on the <a href="/verify">Verify</a> page. Only its fingerprint is on the blockchain, not the student's personal details.</p>
+    <p class="mb-3">Fingerprint (SHA-256): <span class="mono" id="issued-hash"></span></p>
+    <button class="btn btn-success" id="download">Download credential file</button>
+  </div>
+</div>
+
+<div class="modal fade" id="confirm-modal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Confirm and send to a CredChain node</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Student</dt><dd class="col-sm-8" id="c-student"></dd>
+        <dt class="col-sm-4">Degree</dt><dd class="col-sm-8" id="c-degree"></dd>
+        <dt class="col-sm-4">Credential fingerprint</dt><dd class="col-sm-8 mono text-break" id="c-hash"></dd>
+        <dt class="col-sm-4">Issuer signature</dt><dd class="col-sm-8"><textarea class="form-control key-box" id="c-signature" rows="3" readonly></textarea></dd>
+        <dt class="col-sm-4">On-chain record</dt><dd class="col-sm-8 small text-muted">Fingerprint, degree, date, issuer public key and signature. No name or student number.</dd>
+        <dt class="col-sm-4 mt-2">Blockchain node URL</dt><dd class="col-sm-8"><input class="form-control" id="node-url" value="http://127.0.0.1:5001"></dd>
+      </dl>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button type="button" class="btn btn-success" id="confirm">Confirm credential</button>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById('issue-form');
+  const modal = new bootstrap.Modal(document.getElementById('confirm-modal'));
+  let pending = null;
+  fillKeys(form);
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await postForm('/generate/credential', form);
+    if (!r.ok) return showAlert(r.data.message || 'Could not sign the credential', 'danger');
+    pending = r.data;
+    document.getElementById('c-student').textContent = `${pending.credential.student_name} (${pending.credential.student_id})`;
+    document.getElementById('c-degree').textContent = `${pending.credential.degree}, ${pending.credential.program}`;
+    document.getElementById('c-hash').textContent = pending.credential_hash;
+    document.getElementById('c-signature').value = pending.record.signature;
+    modal.show();
+  };
+
+  document.getElementById('confirm').onclick = async () => {
+    const nodeUrl = document.getElementById('node-url').value.replace(/\/$/, '');
+    const r = await postJSON(nodeUrl + '/records/new', pending.record);
+    modal.hide();
+    if (!r.ok) return showAlert('Rejected by the node: ' + (r.data.message || 'unknown error'), 'danger');
+    showAlert(r.data.message + '. Mine a block on the node to confirm it.', 'success');
+    document.getElementById('issued-hash').textContent = pending.credential_hash;
+    document.getElementById('issued-card').classList.remove('d-none');
+  };
+
+  document.getElementById('download').onclick = () => {
+    const doc = Object.assign({}, pending.credential, { credential_hash: pending.credential_hash });
+    const name = pending.credential.student_name.replace(/\W+/g, '_');
+    downloadJSON(doc, `credential_${name}.json`);
+  };
+</script>
+{% endblock %}

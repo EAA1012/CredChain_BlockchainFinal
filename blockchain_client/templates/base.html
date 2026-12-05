@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CredChain Portal</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body>
+<nav class="navbar navbar-expand navbar-dark mb-4" style="background:#1f3a8a">
+  <div class="container">
+    <a class="navbar-brand" href="/"><span class="brand-dot"></span>CredChain Portal</a>
+    <ul class="navbar-nav">
+      <li class="nav-item"><a class="nav-link {% if active == 'keys' %}active{% endif %}" href="/">Issuer Keys</a></li>
+      <li class="nav-item"><a class="nav-link {% if active == 'issue' %}active{% endif %}" href="/issue">Issue</a></li>
+      <li class="nav-item"><a class="nav-link {% if active == 'revoke' %}active{% endif %}" href="/revoke">Revoke</a></li>
+      <li class="nav-item"><a class="nav-link {% if active == 'verify' %}active{% endif %}" href="/verify">Verify</a></li>
+      <li class="nav-item"><a class="nav-link {% if active == 'view' %}active{% endif %}" href="/view">View Chain</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="container pb-5">
+  <div id="alert-area"></div>
+  {% block content %}{% endblock %}
+</div>
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script>
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function showAlert(message, kind) {
+    document.getElementById('alert-area').innerHTML =
+      `<div class="alert alert-${kind} alert-dismissible fade show">${esc(message)}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  async function api(url, options) {
+    try {
+      const res = await fetch(url, options);
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      return { ok: res.ok, status: res.status, data };
+    } catch (e) {
+      return { ok: false, status: 0, data: { message: 'Could not reach ' + url } };
+    }
+  }
+  function hashSpan(h) { return `<span class="hash" title="${esc(h)}">${esc(h)}</span>`; }
+  function postForm(url, form) { return api(url, { method: 'POST', body: new FormData(form) }); }
+  function postJSON(url, obj) { return api(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(obj) }); }
+  function downloadJSON(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  // Remember the issuer keys for this browser session so they don't need re-pasting on every page.
+  function savedKeys() { try { return JSON.parse(sessionStorage.getItem('credchain_keys') || '{}'); } catch (e) { return {}; } }
+  function saveKeys(k) { try { sessionStorage.setItem('credchain_keys', JSON.stringify(k)); } catch (e) {} }
+  function fillKeys(form) {
+    const k = savedKeys();
+    if (k.private_key && form.issuer_private_key && !form.issuer_private_key.value) form.issuer_private_key.value = k.private_key;
+    if (k.public_key && form.issuer_public_key && !form.issuer_public_key.value) form.issuer_public_key.value = k.public_key;
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

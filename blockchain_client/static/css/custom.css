@@ -1,0 +1,14 @@
+body { background: #f5f7fb; }
+.navbar-brand { font-weight: 700; letter-spacing: .3px; }
+.brand-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: #4cc38a; margin-right: .45rem; }
+.card { border: 0; box-shadow: 0 1px 3px rgba(16, 24, 40, .08); }
+.card-header { background: #fff; font-weight: 600; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+.hash { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.key-box { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .75rem; }
+.block-card { border-left: 4px solid #3056d3; }
+.small-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: #667085; }
+.status-VALID { background: #e8f7ef; border-left: 5px solid #1f9d55; }
+.status-REVOKED { background: #fdecec; border-left: 5px solid #d64545; }
+.status-NOT_FOUND { background: #fdecec; border-left: 5px solid #d64545; }
+.status-PENDING { background: #fff7e6; border-left: 5px solid #e0a100; }

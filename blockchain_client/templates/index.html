@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set active = 'keys' %}
+{% block content %}
+<div class="card">
+  <div class="card-header">Generate issuer keys</div>
+  <div class="card-body">
+    <p class="text-muted">Each university needs an RSA-2048 key pair. The <strong>private key</strong> signs credentials and must stay secret. The <strong>public key</strong> is registered with the Accreditation Authority (on the node's <em>Issuers &amp; Nodes</em> page) so everyone can check the university's signatures.</p>
+    <button class="btn btn-primary mb-4" id="generate">Generate new key pair</button>
+    <div id="keys" class="d-none">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Public key <button class="btn btn-sm btn-link" data-copy="public_key">Copy</button></label>
+        <textarea class="form-control key-box" id="public_key" rows="4" readonly></textarea>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Private key <button class="btn btn-sm btn-link" data-copy="private_key">Copy</button></label>
+        <textarea class="form-control key-box" id="private_key" rows="8" readonly></textarea>
+      </div>
+      <div class="alert alert-warning small mb-0">Save both keys somewhere safe. They are kept in this browser tab for convenience (the Issue and Revoke pages fill them in automatically) and are never sent to the blockchain node.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('generate').onclick = async () => {
+    const r = await api('/wallet/new');
+    if (!r.ok) return showAlert('Could not generate keys', 'danger');
+    document.getElementById('public_key').value = r.data.public_key;
+    document.getElementById('private_key').value = r.data.private_key;
+    document.getElementById('keys').classList.remove('d-none');
+    saveKeys(r.data);
+  };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    navigator.clipboard.writeText(document.getElementById(b.dataset.copy).value);
+    b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500);
+  });
+</script>
+{% endblock %}

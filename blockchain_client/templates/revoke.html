@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set active = 'revoke' %}
+{% block content %}
+<div class="card">
+  <div class="card-header">Revoke a credential</div>
+  <div class="card-body">
+    <p class="text-muted">Records on a blockchain can't be deleted. Instead, the institution that issued a credential publishes a signed revocation, and verifiers see the credential as revoked from then on. Only the original issuer's key is accepted.</p>
+    <form id="revoke-form">
+      <div class="mb-3"><label class="form-label">Credential fingerprint (SHA-256)</label>
+        <input class="form-control mono" name="credential_hash" required></div>
+      <div class="mb-3"><label class="form-label">Reason</label>
+        <input class="form-control" name="reason" placeholder="Issued in error / academic misconduct" required></div>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Issuer public key</label>
+          <textarea class="form-control key-box" name="issuer_public_key" rows="3"></textarea></div>
+        <div class="col-md-6"><label class="form-label">Issuer private key</label>
+          <textarea class="form-control key-box" name="issuer_private_key" rows="3" required></textarea></div>
+      </div>
+      <div class="mt-3"><label class="form-label">Blockchain node URL</label>
+        <input class="form-control" id="node-url" value="http://127.0.0.1:5001"></div>
+      <button class="btn btn-danger mt-4" type="submit">Sign and submit revocation</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById('revoke-form');
+  fillKeys(form);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const signed = await postForm('/generate/revocation', form);
+    if (!signed.ok) return showAlert(signed.data.message || 'Could not sign the revocation', 'danger');
+    const nodeUrl = document.getElementById('node-url').value.replace(/\/$/, '');
+    const r = await postJSON(nodeUrl + '/records/new', signed.data.record);
+    if (!r.ok) return showAlert('Rejected by the node: ' + (r.data.message || 'unknown error'), 'danger');
+    showAlert(r.data.message + '. Mine a block on the node to confirm the revocation.', 'success');
+  };
+</script>
+{% endblock %}
