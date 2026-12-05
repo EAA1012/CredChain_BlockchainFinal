@@ -1,0 +1,11 @@
+# Private key of the demo Accreditation Authority - never commit private keys
+authority_key.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Credential files downloaded during demos
+credential_*.json
