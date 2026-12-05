@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CredChain Node</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body>
+<nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/"><span class="brand-dot"></span>CredChain Node <span class="badge text-bg-secondary fw-normal" id="node-port"></span></a>
+    <ul class="navbar-nav">
+      <li class="nav-item"><a class="nav-link {% if active == 'mine' %}active{% endif %}" href="/">Mine &amp; Chain</a></li>
+      <li class="nav-item"><a class="nav-link {% if active == 'configure' %}active{% endif %}" href="/configure">Issuers &amp; Nodes</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="container pb-5">
+  <div id="alert-area"></div>
+  {% block content %}{% endblock %}
+</div>
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script>
+  document.getElementById('node-port').textContent = ':' + window.location.port;
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function showAlert(message, kind) {
+    document.getElementById('alert-area').innerHTML =
+      `<div class="alert alert-${kind} alert-dismissible fade show">${esc(message)}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+  }
+  async function api(url, options) {
+    const res = await fetch(url, options);
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    return { ok: res.ok, status: res.status, data };
+  }
+  function hashSpan(h) { return `<span class="hash" title="${esc(h)}">${esc(h)}</span>`; }
+  function recordSummary(r) {
+    if (r.type === 'REGISTER_ISSUER') return `Register issuer <strong>${esc(r.issuer_name)}</strong>`;
+    if (r.type === 'ISSUE') return `Issue <strong>${esc(r.degree)}</strong> (${esc(r.issued_on)}) &middot; fingerprint ${hashSpan(r.credential_hash)}`;
+    if (r.type === 'REVOKE') return `Revoke ${hashSpan(r.credential_hash)} &middot; reason: ${esc(r.reason)}`;
+    return esc(r.type);
+  }
+  const typeBadge = { REGISTER_ISSUER: 'text-bg-primary', ISSUE: 'text-bg-success', REVOKE: 'text-bg-danger' };
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

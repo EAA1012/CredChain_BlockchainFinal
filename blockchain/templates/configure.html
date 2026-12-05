@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% set active = 'configure' %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Register an accredited issuer</div>
+      <div class="card-body">
+        <p class="small text-muted">Only institutions on this registry can issue credentials. Each registration is signed with the Accreditation Authority key and recorded on the chain, so the registry itself is tamper-evident.</p>
+        <form id="issuer-form">
+          <div class="mb-3"><label class="form-label">Institution name</label>
+            <input class="form-control" name="issuer_name" placeholder="Ontario Tech University" required></div>
+          <div class="mb-3"><label class="form-label">Institution public key</label>
+            <textarea class="form-control key-box" name="issuer_public_key" rows="4" placeholder="Generate keys in the CredChain Portal and paste the public key here" required></textarea></div>
+          <button class="btn btn-primary" type="submit">Register issuer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Peer nodes</div>
+      <div class="card-body">
+        <p class="small text-muted">Add other CredChain nodes (comma-separated). "Resolve conflicts" on the main page then adopts the longest valid chain.</p>
+        <form id="nodes-form" class="mb-3">
+          <div class="input-group">
+            <input class="form-control" name="nodes" placeholder="http://127.0.0.1:5002">
+            <button class="btn btn-outline-primary" type="submit">Add nodes</button>
+          </div>
+        </form>
+        <ul class="list-group" id="node-list"></ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">Issuer registry</div>
+      <div class="card-body p-0">
+        <table class="table mb-0 align-middle">
+          <thead class="table-light"><tr><th>Institution</th><th>Public key</th><th style="width:9rem">Status</th></tr></thead>
+          <tbody id="issuer-body"></tbody>
+        </table>
+      </div>
+      <div class="card-footer small text-muted">Accreditation Authority public key: <span id="authority-key" class="hash" style="max-width:420px"></span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadIssuers() {
+    const r = await api('/issuers');
+    const issuers = r.data.issuers || [];
+    document.getElementById('authority-key').textContent = r.data.authority_public_key || '';
+    document.getElementById('issuer-body').innerHTML = issuers.length ? issuers.map(i => `
+      <tr><td><strong>${esc(i.name)}</strong></td><td>${hashSpan(i.public_key)}</td>
+      <td>${i.confirmed ? '<span class="badge text-bg-success">On chain</span>' : '<span class="badge text-bg-warning">Pending mining</span>'}</td></tr>`).join('')
+      : '<tr><td colspan="3" class="text-muted p-3">No issuers registered yet.</td></tr>';
+  }
+  async function loadNodes() {
+    const r = await api('/nodes/get');
+    const nodes = r.data.nodes || [];
+    document.getElementById('node-list').innerHTML = nodes.length
+      ? nodes.map(n => `<li class="list-group-item mono">${esc(n)}</li>`).join('')
+      : '<li class="list-group-item text-muted">No peers yet.</li>';
+  }
+  document.getElementById('issuer-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const r = await api('/issuers/register', { method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Object.fromEntries(fd)) });
+    showAlert(r.data.message || 'Error', r.ok ? 'success' : 'danger');
+    if (r.ok) e.target.reset();
+    loadIssuers();
+  };
+  document.getElementById('nodes-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const r = await api('/nodes/register', { method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Object.fromEntries(fd)) });
+    showAlert(r.data.message || 'Error', r.ok ? 'success' : 'danger');
+    loadNodes();
+  };
+  loadIssuers(); loadNodes();
+</script>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% set active = 'mine' %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Pending records <span class="badge text-bg-warning" id="pending-count">0</span></span>
+        <div>
+          <button class="btn btn-outline-secondary btn-sm" id="refresh-pending">Refresh</button>
+          <button class="btn btn-primary btn-sm" id="mine-button">Mine block</button>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+          <thead class="table-light"><tr><th style="width:4rem">#</th><th style="width:11rem">Type</th><th>Details</th><th style="width:16rem">Signed by</th></tr></thead>
+          <tbody id="pending-body"><tr><td colspan="4" class="text-muted p-3">Loading...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card-footer small text-muted">Mining runs SHA-256 proof of work until the hash of (records + previous block hash + nonce) starts with <span class="mono">0000</span>.</div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Blockchain <span class="badge text-bg-secondary" id="chain-length">0</span> <span class="badge" id="chain-valid"></span></span>
+        <div>
+          <button class="btn btn-outline-secondary btn-sm" id="refresh-chain">Refresh</button>
+          <button class="btn btn-outline-primary btn-sm" id="resolve-button">Resolve conflicts (consensus)</button>
+        </div>
+      </div>
+      <div class="card-body" id="chain-body">Loading...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let issuerNames = {};
+
+  async function loadIssuers() {
+    const r = await api('/issuers');
+    issuerNames = {};
+    (r.data.issuers || []).forEach(i => issuerNames[i.public_key] = i.name);
+  }
+
+  function signerOf(rec) {
+    if (rec.type === 'REGISTER_ISSUER') return 'Accreditation Authority';
+    return esc(issuerNames[rec.issuer_public_key] || 'Unknown issuer');
+  }
+
+  async function loadPending() {
+    await loadIssuers();
+    const r = await api('/records/pending');
+    const recs = r.data.records || [];
+    document.getElementById('pending-count').textContent = recs.length;
+    document.getElementById('pending-body').innerHTML = recs.length ? recs.map((rec, i) => `
+      <tr><td>${i + 1}</td><td><span class="badge ${typeBadge[rec.type]}">${rec.type}</span></td>
+      <td>${recordSummary(rec)}</td><td>${signerOf(rec)}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="text-muted p-3">No pending records. Issue a credential from the CredChain Portal.</td></tr>';
+  }
+
+  async function loadChain() {
+    await loadIssuers();
+    const r = await api('/chain');
+    const chain = r.data.chain || [];
+    document.getElementById('chain-length').textContent = chain.length + ' blocks';
+    document.getElementById('chain-body').innerHTML = chain.slice().reverse().map(b => `
+      <div class="card block-card mb-3"><div class="card-body py-2">
+        <div class="d-flex flex-wrap gap-4 mb-2">
+          <div><div class="small-label">Block</div><strong>#${b.block_number}</strong></div>
+          <div><div class="small-label">Time</div>${b.timestamp ? new Date(b.timestamp * 1000).toLocaleString() : 'Genesis'}</div>
+          <div><div class="small-label">Nonce</div><span class="mono">${b.nonce}</span></div>
+          <div><div class="small-label">Previous hash</div>${hashSpan(b.previous_hash)}</div>
+          <div><div class="small-label">Records</div>${b.records.length}</div>
+        </div>
+        ${b.records.map(rec => `<div class="small mb-1"><span class="badge ${typeBadge[rec.type]}">${rec.type}</span> ${recordSummary(rec)} <span class="text-muted">&middot; ${signerOf(rec)}</span></div>`).join('')}
+      </div></div>`).join('');
+  }
+
+  document.getElementById('refresh-pending').onclick = loadPending;
+  document.getElementById('refresh-chain').onclick = loadChain;
+
+  document.getElementById('mine-button').onclick = async () => {
+    const btn = document.getElementById('mine-button');
+    btn.disabled = true; btn.textContent = 'Mining...';
+    const t0 = performance.now();
+    const r = await api('/mine');
+    btn.disabled = false; btn.textContent = 'Mine block';
+    if (r.ok) {
+      showAlert(`Block #${r.data.block_number} mined in ${((performance.now() - t0) / 1000).toFixed(2)} s with nonce ${r.data.nonce}. Block hash: ${r.data.block_hash}`, 'success');
+    } else {
+      showAlert(r.data.message || 'Mining failed', 'warning');
+    }
+    loadPending(); loadChain();
+  };
+
+  document.getElementById('resolve-button').onclick = async () => {
+    const r = await api('/nodes/resolve');
+    showAlert(r.data.message || 'Done', 'info');
+    loadPending(); loadChain();
+  };
+
+  loadPending(); loadChain();
+</script>
+{% endblock %}
