@@ -1,9 +1,4 @@
-"""
-Automated tests for CredChain.
-
-Run from the CredChain folder:
-    python -m unittest discover -s tests -v
-"""
+"""CredChain tests. Run from the CredChain folder: python -m unittest discover -s tests -v"""
 
 import copy
 import os
@@ -48,7 +43,7 @@ def make_revoke_record(private_key, public_key, fingerprint, reason="Issued in e
 class CredChainTestBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # RSA-2048 key generation is slow, so create the keys once for all tests.
+        # Key generation is slow, so make the keys once
         cls.authority_priv, cls.authority_pub = cu.generate_keypair()
         cls.uni_priv, cls.uni_pub = cu.generate_keypair()
         cls.other_priv, cls.other_pub = cu.generate_keypair()
@@ -81,11 +76,9 @@ class TestHashingAndSignatures(CredChainTestBase):
         original = cu.credential_hash(doc)
         self.assertEqual(original, cu.credential_hash(dict(doc)))
         self.assertNotEqual(original, cu.credential_hash(dict(doc, degree="Master of Science")))
-        # A label added to the downloaded file must not change the fingerprint.
         self.assertEqual(original, cu.credential_hash(dict(doc, credential_hash=original)))
 
     def test_same_details_get_different_fingerprints(self):
-        # The random credential_id salts the fingerprint so it can't be guessed from public details.
         a, _ = make_issue_record(self.uni_priv, self.uni_pub)
         b, _ = make_issue_record(self.uni_priv, self.uni_pub)
         self.assertNotEqual(cu.credential_hash(a), cu.credential_hash(b))
@@ -203,7 +196,7 @@ class TestChainIntegrityAndConsensus(CredChainTestBase):
     def test_breaking_the_hash_link_is_detected(self):
         bc = self.build_chain_with_credential()
         tampered = copy.deepcopy(bc.chain)
-        tampered[1]["timestamp"] = 12345  # changes block 2's hash, so block 3's previous_hash no longer matches
+        tampered[1]["timestamp"] = 12345  # breaks block 3's hash link
         self.assertFalse(bc.valid_chain(tampered))
 
     def test_consensus_adopts_longer_valid_chain(self):

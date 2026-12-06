@@ -52,7 +52,7 @@
     a.href = URL.createObjectURL(blob); a.download = filename; a.click();
     URL.revokeObjectURL(a.href);
   }
-  // Remember the issuer keys for this browser session so they don't need re-pasting on every page.
+  // Keep issuer keys for this tab session
   function savedKeys() { try { return JSON.parse(sessionStorage.getItem('credchain_keys') || '{}'); } catch (e) { return {}; } }
   function saveKeys(k) { try { sessionStorage.setItem('credchain_keys', JSON.stringify(k)); } catch (e) {} }
   function fillKeys(form) {

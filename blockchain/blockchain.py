@@ -1,27 +1,5 @@
-"""
-CredChain node: a permissioned blockchain for academic credentials.
+"""CredChain node: a permissioned blockchain for academic credentials."""
 
-Run:  python blockchain.py            (default port 5001)
-      python blockchain.py -p 5002    (a second node on another port)
-
-What the node does
-------------------
-* Keeps the chain of blocks and a pool of pending (not yet mined) records.
-* Accepts three kinds of signed records:
-    REGISTER_ISSUER  - adds a university to the issuer registry (signed by the
-                       Accreditation Authority key)
-    ISSUE            - a university issues a credential (signed by that
-                       university's key; only registered issuers are accepted)
-    REVOKE           - the same university revokes a credential it issued
-* Mines blocks with SHA-256 proof of work and links them by hash.
-* Validates whole chains (hash links, proof of work, every signature, registry
-  rules) and adopts the longest valid chain from its peers (consensus).
-* Answers "is this credential valid?" for verifiers.
-
-Based on the blockchain node we built in class, extended for this use case.
-"""
-
-import hashlib
 import json
 import os
 from time import time
@@ -34,7 +12,7 @@ from flask_cors import CORS
 
 import crypto_utils as cu
 
-MINING_DIFFICULTY = 4  # number of leading zero hex digits required in a block's proof hash
+MINING_DIFFICULTY = 4  # leading zero hex digits needed in the proof hash
 GENESIS_PREVIOUS_HASH = "0" * 64
 AUTHORITY_KEY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "authority_key.json")
 
@@ -52,10 +30,9 @@ class Blockchain:
         self.authority_public_key = authority_public_key
         self.chain.append(self.genesis_block())
 
-    # ------------------------------------------------------------------ blocks
     @staticmethod
     def genesis_block():
-        # Fixed contents so every node starts from the identical genesis block.
+        # Identical on every node
         return {
             "block_number": 1,
             "timestamp": 0,
@@ -67,7 +44,6 @@ class Blockchain:
 
     @staticmethod
     def hash(block):
-        """SHA-256 hash of a whole block (canonical JSON, sorted keys)."""
         return cu.sha256_hex(cu.canonical_json(block))
 
     def last_block(self):
@@ -89,7 +65,6 @@ class Blockchain:
         return nonce
 
     def mine(self):
-        """Bundle the pending records into a new block using proof of work."""
         if not self.pending_records:
             return None
         records = list(self.pending_records)
@@ -107,14 +82,12 @@ class Blockchain:
         self.pending_records = []
         return block
 
-    # ---------------------------------------------------------- record rules
     @staticmethod
     def empty_state():
         # issuers: public key -> name; credentials: hash -> info
         return {"issuers": {}, "credentials": {}}
 
     def check_record(self, record, state):
-        """Return None if the record is valid given the current state, else an error message."""
         if not isinstance(record, dict):
             return "Record must be a JSON object"
         rtype = record.get("type")
@@ -185,8 +158,6 @@ class Blockchain:
             cred["revoked_in_block"] = block_number
 
     def replay(self, chain, extra_records=None):
-        """Rebuild the registry and credential status by replaying the chain in order.
-        Returns (state, error). error is None when every record is valid."""
         state = self.empty_state()
         for block in chain[1:]:
             for record in block["records"]:
@@ -206,7 +177,6 @@ class Blockchain:
         return state
 
     def submit_record(self, record):
-        """Validate a signed record and add it to the pending pool. Returns (ok, message)."""
         state = self.current_state(include_pending=True)
         error = self.check_record(record, state)
         if error:
@@ -215,7 +185,6 @@ class Blockchain:
         return True, "Record will be added to block %d" % (len(self.chain) + 1)
 
     def register_issuer(self, issuer_name, issuer_public_key):
-        """Create a REGISTER_ISSUER record signed by the Accreditation Authority key."""
         if not self.authority_private_key:
             return False, "This node does not hold the Accreditation Authority key"
         record = {
@@ -227,7 +196,6 @@ class Blockchain:
         record["signature"] = cu.sign_record(self.authority_private_key, record)
         return self.submit_record(record)
 
-    # ------------------------------------------------------------ verifying
     def verify_credential(self, credential_hash):
         for record in self.pending_records:
             if record.get("type") == "ISSUE" and record.get("credential_hash") == credential_hash:
@@ -247,9 +215,7 @@ class Blockchain:
             result["message"] = "Authentic credential issued by a registered institution."
         return result
 
-    # ------------------------------------------------------------ consensus
     def valid_chain(self, chain):
-        """Check hash links, proof of work and every record in a chain."""
         if not chain or chain[0] != self.genesis_block():
             return False
         for i in range(1, len(chain)):
@@ -270,7 +236,7 @@ class Blockchain:
         self.nodes.add(parsed.netloc)
 
     def resolve_conflicts(self):
-        """Consensus: replace our chain with the longest valid chain on the network."""
+        # Consensus: adopt the longest valid chain from peers
         new_chain = None
         max_length = len(self.chain)
         for node in self.nodes:
@@ -285,7 +251,6 @@ class Blockchain:
                     new_chain = data["chain"]
         if new_chain:
             self.chain = new_chain
-            # Keep only pending records that are still valid on top of the new chain.
             kept, state = [], self.current_state(include_pending=False)
             for record in self.pending_records:
                 if self.check_record(record, state) is None:
@@ -297,9 +262,7 @@ class Blockchain:
 
 
 def load_or_create_authority_key(path=AUTHORITY_KEY_FILE):
-    """Demo only: the Accreditation Authority key pair is created once and stored
-    next to the node. In production it would be held by an accreditation body or
-    ministry of education in a hardware security module."""
+    # Demo only: a real accreditation body would keep this key in secure hardware
     if os.path.exists(path):
         with open(path) as f:
             data = json.load(f)

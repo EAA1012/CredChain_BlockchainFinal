@@ -1,21 +1,4 @@
-"""
-CredChain portal (client): used by universities to issue and revoke credentials,
-and by employers or other schools to verify them.
-
-Run:  python blockchain_client.py         (default port 8000)
-
-Pages
------
-/                 Generate an RSA key pair (a university's issuing keys)
-/issue            Issue a credential: builds the graduate's credential file, takes its
-                  SHA-256 fingerprint and signs an ISSUE record with the university key
-/revoke           Sign a REVOKE record for a credential the university issued
-/verify           Check a credential file (or a fingerprint) against a node
-/view             Browse the blockchain held by a node
-
-Private keys never leave this client: records are signed here and only the
-signed record is sent to the node. Based on the wallet client built in class.
-"""
+"""CredChain portal: issue, revoke and verify credentials."""
 
 from time import time
 
@@ -63,7 +46,6 @@ def new_wallet():
 
 
 def keys_from_form():
-    """Check the private key and derive its public key, so a mismatched pair can't be submitted."""
     private_key = form_value("issuer_private_key")
     if not private_key:
         raise ValueError("Issuer private key is required")
@@ -122,7 +104,7 @@ def generate_revocation():
 
 @app.route("/verify/check", methods=["POST"])
 def verify_check():
-    """Fingerprint the credential file the verifier was given, then ask the node about it."""
+    # Re-hash the uploaded file, then ask the node about that fingerprint
     data = request.get_json(silent=True) or {}
     node_url = (data.get("node_url") or "http://127.0.0.1:5001").rstrip("/")
     fingerprint = (data.get("credential_hash") or "").strip().lower()

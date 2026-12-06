@@ -1,13 +1,4 @@
-"""
-Hashing and digital-signature helpers shared by the CredChain node and client.
-
-* SHA-256 for credential fingerprints, block hashes and proof of work.
-* RSA-2048 key pairs (hex-encoded DER, like the class wallet code).
-* RSA PKCS#1 v1.5 signatures over SHA-256. The class code signed with SHA-1
-  (Crypto.Hash.SHA), which is no longer considered secure; this upgrades it.
-* Records are signed over a canonical JSON form (sorted keys, no spaces) so the
-  signer and the verifier always hash exactly the same bytes.
-"""
+"""SHA-256 hashing and RSA-2048 signature helpers shared by the node and the client."""
 
 import binascii
 import hashlib
@@ -52,7 +43,6 @@ def public_key_from_private(private_hex):
 
 
 def signing_payload(record):
-    """Everything in the record except the signature itself."""
     return canonical_json({k: v for k, v in record.items() if k != "signature"})
 
 
@@ -79,9 +69,7 @@ CREDENTIAL_FIELDS = ("credential_id", "issuer_name", "student_name", "student_id
 
 def credential_document(issuer_name, student_name, student_id, program, degree, graduation_date,
                         credential_id=None):
-    """The graduate's copy of the credential. Only its SHA-256 fingerprint goes on-chain.
-    The random credential_id acts as a salt, so nobody can guess a fingerprint from a
-    student's name and program and look them up on the public chain."""
+    # Only the fingerprint goes on-chain; the random credential_id acts as a salt
     return {
         "credential_id": credential_id or uuid.uuid4().hex,
         "issuer_name": issuer_name.strip(),
@@ -94,7 +82,6 @@ def credential_document(issuer_name, student_name, student_id, program, degree, 
 
 
 def credential_hash(document):
-    # Normalise to the defined fields so extra keys (e.g. a "credential_hash" label in
-    # a downloaded file) don't change the fingerprint.
+    # Hash only the defined fields, so extra keys in a downloaded file are ignored
     core = {field: document.get(field, "") for field in CREDENTIAL_FIELDS}
     return sha256_hex(canonical_json(core))
